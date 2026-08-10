@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiz Network: Diseminasi Konten</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
+    <!-- Tone.js for Audio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #020617; /* Very dark slate */
+        color: #f8fafc;
+        overflow-x: hidden; /* Prevent horizontal scroll only */
+        overflow-y: auto; /* ALLOW vertical scrolling */
+        margin: 0;
+        padding: 0;
+        touch-action: manipulation;
+      }
+
+      h1,
+      h2,
+      h3,
+      .font-outfit {
+        font-family: "Outfit", sans-serif;
+      }
+
+      /* Canvas Background */
+      #network-canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: -1;
+      }
+
+      /* UI Container overlaying canvas */
+      .glass-panel {
+        background: rgba(15, 23, 42, 0.7);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      }
+
+      /* Animations */
+      @keyframes slideInUp {
+        from {
+          transform: translateY(30px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+      .animate-slide-up {
+        animation: slideInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      @keyframes popIn {
+        0% {
+          transform: scale(0.9);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .animate-pop {
+        animation: popIn 0.4s ease-out forwards;
+      }
+
+      @keyframes pulseGlow {
+        0%,
+        100% {
+          box-shadow: 0 0 15px rgba(14, 165, 233, 0.4);
+        }
+        50% {
+          box-shadow: 0 0 30px rgba(168, 85, 247, 0.6);
+        }
+      }
+
+      /* Option Buttons */
+      .quiz-option {
+        transition: all 0.2s ease;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        background: rgba(30, 41, 59, 0.6);
+      }
+      .quiz-option:hover:not(:disabled) {
+        border-color: #0ea5e9;
+        background: rgba(14, 165, 233, 0.1);
+        transform: translateX(5px);
+      }
+      .quiz-option.correct {
+        border-color: #22c55e;
+        background: rgba(34, 197, 94, 0.2);
+        box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+      }
+      .quiz-option.wrong {
+        border-color: #ef4444;
+        background: rgba(239, 68, 68, 0.2);
+      }
+      .quiz-option:disabled {
+        cursor: not-allowed;
+        opacity: 0.7;
+      }
+
+      /* Progress Bar */
+      .progress-container {
+        width: 100%;
+        height: 8px;
+        background: #334155;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #0ea5e9, #a855f7);
+        width: 0%;
+        transition: width 0.3s ease;
+      }
+
+      /* Gradients */
+      .text-gradient {
+        background: linear-gradient(90deg, #38bdf8, #c084fc);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      /* Custom Scrollbar for explanation box */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.1);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #475569;
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+  <body class="flex items-center justify-center min-h-screen">
+    <!-- Interactive Canvas Background -->
+    <canvas id="network-canvas"></canvas>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl p-4 z-10 relative my-8">
+      <!-- Added my-8 for top/bottom margin when scrolling -->
+
+      <!-- SCREEN 1: Start -->
+      <section
+        id="screen-start"
+        class="glass-panel rounded-3xl p-8 md:p-12 text-center animate-pop"
+      >
+        <div
+          class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-800 border border-slate-600 mb-6"
+          style="animation: pulseGlow 2s infinite"
+        >
+          <i class="fa-solid fa-network-wired text-4xl text-gradient"></i>
+        </div>
+        <h1
+          class="text-4xl md:text-5xl font-extrabold mb-4 font-outfit text-white"
+        >
+          Network <span class="text-gradient">Quiz</span>
+        </h1>
+        <p class="text-lg text-slate-300 mb-8 max-w-lg mx-auto">
+          Uji pemahamanmu tentang Diseminasi Konten, Algoritma, dan Analitik.
+          Buktikan bahwa kamu siap membuat konten viral!
+        </p>
+
+        <button
+          onclick="startQuiz()"
+          class="bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold py-4 px-10 rounded-full text-lg shadow-[0_0_20px_rgba(168,85,247,0.4)] transition-all hover:scale-105 active:scale-95"
+        >
+          <i class="fa-solid fa-play mr-2"></i> Mulai Tantangan
+        </button>
+      </section>
+
+      <!-- SCREEN 2: Gameplay -->
+      <section
+        id="screen-quiz"
+        class="hidden min-h-[85vh] md:min-h-0 flex flex-col mb-12"
+      >
+        <!-- Header: Progress & Score -->
+        <header
+          class="glass-panel rounded-2xl p-4 mb-4 flex justify-between items-center shadow-lg"
+        >
+          <div>
+            <span
+              class="text-xs text-slate-400 uppercase tracking-wider font-bold"
+              >Progress</span
+            >
+            <div class="font-outfit font-bold text-lg">
+              <span id="q-current" class="text-cyan-400">1</span> /
+              <span id="q-total">10</span>
+            </div>
+          </div>
+          <div class="flex-1 mx-6">
+            <div class="progress-container">
+              <div id="progress-bar" class="progress-bar"></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span
+              class="text-xs text-slate-400 uppercase tracking-wider font-bold"
+              >Skor</span
+            >
+            <div
+              class="font-outfit font-bold text-xl text-purple-400"
+              id="score-display"
+            >
+              0
+            </div>
+          </div>
+        </header>
+
+        <!-- Timer -->
+        <div class="glass-panel rounded-2xl p-4 mb-4">
+          <div class="flex items-center justify-between text-sm mb-2">
+            <span class="text-slate-300 font-semibold">Waktu</span>
+            <span id="time-left" class="font-outfit font-bold text-cyan-300"
+              >5 detik</span
+            >
+          </div>
+          <div class="progress-container">
+            <div id="timer-bar" class="progress-bar"></div>
+          </div>
+        </div>
+
+        <!-- Question Area -->
+        <div
+          class="glass-panel rounded-3xl p-6 md:p-8 flex-1 flex flex-col overflow-hidden relative"
+        >
+          <div
+            id="question-container"
+            class="animate-slide-up flex-1 flex flex-col"
+          >
+            <h2
+              id="question-text"
+              class="text-xl md:text-2xl font-bold font-outfit mb-6 text-white leading-snug"
+            >
+              Memuat pertanyaan...
+            </h2>
+
+            <!-- Options Grid -->
+            <div id="options-container" class="grid grid-cols-1 gap-3 mb-4">
+              <!-- Options injected via JS -->
+            </div>
+          </div>
+
+          <!-- Explanation / Feedback Box (Hidden initially) -->
+          <div
+            id="feedback-box"
+            class="hidden mt-4 p-5 rounded-xl border relative animate-pop"
+          >
+            <div class="flex items-start gap-3">
+              <div id="feedback-icon" class="mt-1 text-2xl"></div>
+              <div>
+                <h3
+                  id="feedback-title"
+                  class="font-bold text-lg font-outfit mb-1"
+                ></h3>
+                <p
+                  id="feedback-text"
+                  class="text-sm text-slate-300 leading-relaxed"
+                ></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Next Button -->
+          <div class="mt-6 flex justify-end">
+            <button
+              id="btn-next"
+              onclick="nextQuestion()"
+              class="hidden bg-slate-100 hover:bg-white text-slate-900 font-bold py-3 px-8 rounded-xl transition-all hover:shadow-[0_0_15px_rgba(255,255,255,0.3)]"
+            >
+              Lanjut <i class="fa-solid fa-arrow-right ml-2"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: Result -->
+      <section
+        id="screen-result"
+        class="hidden glass-panel rounded-3xl p-8 md:p-12 text-center"
+      >
+        <div
+          id="result-icon-container"
+          class="inline-flex items-center justify-center w-24 h-24 rounded-full mb-6 mx-auto"
+        >
+          <i id="result-icon" class="text-5xl text-white"></i>
+        </div>
+
+        <h2 class="text-3xl font-bold mb-2 font-outfit">Simulasi Selesai!</h2>
+        <p class="text-slate-400 mb-8">
+          Ini adalah hasil analisismu mengenai strategi diseminasi.
+        </p>
+
+        <div
+          class="bg-slate-900/50 rounded-2xl p-6 mb-8 border border-slate-700/50 inline-block min-w-[250px]"
+        >
+          <div
+            class="text-sm text-slate-400 uppercase tracking-widest mb-2 font-bold"
+          >
+            Skor Akhir
+          </div>
+          <div
+            class="text-6xl font-extrabold font-outfit text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500"
+            id="final-score"
+          >
+            0
+          </div>
+          <div class="text-sm text-slate-500 mt-2">dari 100</div>
+        </div>
+
+        <h3
+          id="result-message"
+          class="text-xl md:text-2xl font-bold text-white mb-8"
+        ></h3>
+
+        <button
+          onclick="location.reload()"
+          class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-8 rounded-full transition-all flex items-center justify-center mx-auto gap-2"
+        >
+          <i class="fa-solid fa-rotate-right"></i> Coba Lagi
+        </button>
+      </section>
+    </main>
+
+    <script>
+      // --- QUIZ DATA ---
+      const quizData = [
+        {
+          question:
+            "Perbedaan utama antara sekadar 'memposting' dengan 'mendiseminasikan konten' terletak pada...",
+          options: [
+            "Penggunaan perangkat profesional.",
+            "Jumlah pengikut (followers) akun awal.",
+            "Perencanaan strategis dan terarah.",
+            "Panjang durasi sebuah video.",
+          ],
+          correct: 2,
+          explanation:
+            "Diseminasi bukan sekadar mengunggah. Ini adalah proses penyebaran informasi secara terencana, terarah, dan strategis agar menjangkau audiens secara optimal.",
+        },
+        {
+          question:
+            "Platform manakah yang paling direkomendasikan untuk menyebarkan video vertikal dengan target audiens remaja dan potensi viral (FYP) tinggi?",
+          options: ["TikTok", "LinkedIn", "X (Twitter)", "Facebook"],
+          correct: 0,
+          explanation:
+            "TikTok sangat optimal untuk format video pendek vertikal dan memiliki algoritma 'For You Page' yang mampu menjangkau Gen-Z secara cepat meski akun baru.",
+        },
+        {
+          question:
+            "Dalam merumuskan teks penyerta (caption) yang memikat, kalimat awal yang dirancang khusus untuk memancing rasa penasaran audiens disebut...",
+          options: ["Call to Action", "Hashtag", "Body Copy", "Hook"],
+          correct: 3,
+          explanation:
+            "Hook berfungsi seperti 'kail pancingan' agar audiens berhenti men-scroll layar mereka dalam 3 detik pertama.",
+        },
+        {
+          question:
+            "Mengunggah konten pada jam-jam tertentu seperti istirahat siang (12:00) atau malam hari (19:30) dikenal dengan istilah...",
+          options: [
+            "Bounce Rate",
+            "Golden Hour",
+            "Prime Time",
+            "Evergreen Time",
+          ],
+          correct: 2,
+          explanation:
+            "Prime Time adalah waktu spesifik di mana target audiens sedang paling aktif mengakses dan bermain media sosial, sehingga peluang interaksi lebih besar.",
+        },
+        {
+          question:
+            "Platform sosial manakah yang sistem kerjanya bertindak seperti mesin pencari (SEO) sehingga ideal untuk konten edukatif yang bertahan lama (evergreen)?",
+          options: ["Instagram", "YouTube", "Facebook", "TikTok"],
+          correct: 1,
+          explanation:
+            "YouTube adalah mesin pencari terbesar kedua (setelah Google). Konten edukasi di YouTube dapat terus ditemukan penonton bertahun-tahun setelah diunggah (evergreen).",
+        },
+        {
+          question:
+            "Sebuah kelompok secara proaktif membagikan tautan video edukasi TikTok mereka ke Grup Telegram. Strategi manual ini disebut...",
+          options: [
+            "Promosi Lintas Kanal",
+            "Spamming",
+            "Algoritma Hacking",
+            "Shadow Banning",
+          ],
+          correct: 0,
+          explanation:
+            "Promosi Lintas Kanal (Cross-Channel Promotion) adalah membagikan tautan dari satu platform ke platform/grup lain untuk memancing jangkauan awal secara organik.",
+        },
+        {
+          question:
+            "Strategi penggunaan tagar (hashtag) yang paling efektif agar algoritma dapat memetakan konten dengan optimal adalah...",
+          options: [
+            "Menggunakan 50 tagar acak sekaligus.",
+            "Hanya menggunakan tagar yang sedang tren hari itu.",
+            "Penggabungan tagar luas dan spesifik.",
+            "Tidak menggunakan tagar sama sekali.",
+          ],
+          correct: 2,
+          explanation:
+            "Mencampur tagar umum (contoh: #Teknologi) dan spesifik (contoh: #BelajarKodingX) membantu algoritma memetakan dan menyalurkan konten ke audiens yang paling relevan.",
+        },
+        {
+          question:
+            "Metrik pada analitik yang mengukur persentase audiens yang memutuskan untuk mengklik konten setelah melihat thumbnail (pratinjau) adalah...",
+          options: [
+            "Bounce Rate",
+            "Audience Retention",
+            "Click-Through Rate (CTR)",
+            "Watch Time",
+          ],
+          correct: 2,
+          explanation:
+            "Click-Through Rate (CTR) atau Rasio Klik Tayang adalah indikator utama apakah Judul dan Thumbnail kontenmu cukup menarik perhatian.",
+        },
+        {
+          question:
+            "Frasa 'Yuk, bagikan pendapat kalian di kolom komentar!' pada bagian akhir teks unggahan merupakan contoh penerapan dari...",
+          options: ["Hook", "Call to Action (CTA)", "Hashtag", "Clickbait"],
+          correct: 1,
+          explanation:
+            "Call to Action (CTA) adalah instruksi spesifik yang mengajak audiens untuk melakukan tindakan tertentu, seperti berkomentar, like, atau membagikan konten.",
+        },
+        {
+          question:
+            "Metrik analitik apa pada Instagram Insights yang paling tepat untuk mengukur apakah audiens menganggap kontenmu berharga untuk dirujuk kembali di masa depan?",
+          options: ["Likes", "Saves (Simpan)", "Impressions", "Reach"],
+          correct: 1,
+          explanation:
+            "Metrik 'Saves' (Simpan) adalah indikator terkuat bahwa kontenmu sangat informatif atau edukatif sehingga pengguna tidak ingin kehilangannya.",
+        },
+        {
+          question:
+            "Konten yang informasinya tidak lekang oleh waktu, selalu relevan, dan terus dicari orang selama bertahun-tahun (misal: 'Tutorial Dasar HTML') disebut...",
+          options: [
+            "Viral Content",
+            "Evergreen Content",
+            "Trending Content",
+            "Clickbait Content",
+          ],
+          correct: 1,
+          explanation:
+            "Evergreen Content diibaratkan seperti pohon yang selalu hijau. Konten ini tidak terikat tren sementara dan akan terus mendatangkan penonton organik (biasanya melalui pencarian YouTube/Google).",
+        },
+        {
+          question:
+            "Jika 1 orang membuka profil Instagram-mu dan melihat konten yang sama sebanyak 3 kali, maka dalam data analitik akan tercatat sebagai...",
+          options: [
+            "1 Reach, 1 Impression",
+            "3 Reach, 1 Impression",
+            "1 Reach, 3 Impressions",
+            "3 Reach, 3 Impressions",
+          ],
+          correct: 2,
+          explanation:
+            "Reach (Jangkauan) menghitung jumlah akun/pengguna unik, sedangkan Impressions menghitung total tayangan keseluruhan tanpa mempedulikan apakah dilihat oleh orang yang sama berkali-kali.",
+        },
+        {
+          question:
+            "Format konten di Instagram yang terbukti sangat efektif untuk menahan audiens lebih lama membaca (meningkatkan watch time) karena memungkinkan pengguna menggeser hingga 10/20 gambar adalah...",
+          options: ["Stories", "Live", "Reels", "Carousel"],
+          correct: 3,
+          explanation:
+            "Carousel memungkinkan kreator memecah informasi panjang menjadi beberapa slide (seperti presentasi mini), memaksa audiens berinteraksi menggeser layar dan membaca lebih lama.",
+        },
+        {
+          question:
+            "Di X (Twitter), strategi memecah sebuah cerita atau artikel panjang menjadi kumpulan cuitan yang bersambung disebut dengan...",
+          options: ["Re-tweet", "Thread (Utas)", "Quote Tweet", "Spaces"],
+          correct: 1,
+          explanation:
+            "Thread atau Utas adalah cara untuk menceritakan opini, analisis, atau kisah mendalam melebihi batas karakter standar sebuah cuitan, membuat audiens terus membaca hingga akhir.",
+        },
+        {
+          question:
+            "Algoritma For You Page (FYP) pada TikTok dianggap revolusioner karena sistemnya sangat bergantung pada...",
+          options: [
+            "Siapa yang kamu ikuti (Followings).",
+            "Interest Graph (Grafik Ketertarikan/Perilaku).",
+            "Tingkat kualitas kamera pembuat video.",
+            "Jumlah kata pada caption.",
+          ],
+          correct: 1,
+          explanation:
+            "TikTok menggunakan Interest Graph, yang merekomendasikan video berdasarkan apa yang paling lama kamu tonton dan sukai (minat), bukan berdasarkan jaringan pertemanan/siapa yang kamu ikuti.",
+        },
+        {
+          question:
+            "Strategi mengambil satu artikel blog yang panjang, lalu mengubahnya menjadi beberapa konten turunan (seperti 1 video pendek, 3 infografis, dan 1 utas Twitter) disebut...",
+          options: [
+            "Cross-posting",
+            "Content Repurposing",
+            "Plagiarisme",
+            "Shadowbanning",
+          ],
+          correct: 1,
+          explanation:
+            "Content Repurposing (Daur Ulang Konten) adalah teknik efisiensi diseminasi di mana satu konten pilar (utama) dipecah-pecah ke berbagai format untuk disebar ke platform berbeda.",
+        },
+        {
+          question:
+            "Membeli followers (pengikut) palsu sangat merugikan strategi diseminasi karena...",
+          options: [
+            "Akan menghabiskan terlalu banyak kuota internet.",
+            "Merusak Engagement Rate (Rasio Interaksi) sehingga algoritma menahan konten.",
+            "Membuat video otomatis menjadi lebih pendek.",
+            "Membuat akun langsung terverifikasi centang biru.",
+          ],
+          correct: 1,
+          explanation:
+            "Follower palsu tidak akan berinteraksi. Jika kamu punya 10.000 follower tapi hanya 5 yang like kontenmu, Engagement Rate-mu menjadi sangat rendah, sehingga algoritma menganggap kontenmu buruk.",
+        },
+        {
+          question:
+            "Fitur 'Collab' (Kolaborasi) di Instagram sangat bermanfaat dalam diseminasi konten karena berfungsi untuk...",
+          options: [
+            "Meningkatkan kualitas resolusi foto.",
+            "Mendapatkan jangkauan tambahan dari pengikut akun kolaborator.",
+            "Mengurangi durasi waktu tayang.",
+            "Menyembunyikan konten dari akun pribadi.",
+          ],
+          correct: 1,
+          explanation:
+            "Dengan fitur Collab, postingan akan muncul di dua profil sekaligus. Ini adalah cara tercepat untuk meminjam atau bertukar audiens dan menjangkau orang-orang baru secara instan.",
+        },
+        {
+          question:
+            "Dalam pembuatan video pendek (Reels/TikTok), durasi waktu yang paling kritis untuk menahan audiens agar tidak langsung men-scroll (melewati) video Anda adalah di...",
+          options: [
+            "3 hingga 5 detik pertama (Hook).",
+            "Pertengahan video.",
+            "15 detik terakhir.",
+            "Di bagian kredit/penutup.",
+          ],
+          correct: 0,
+          explanation:
+            "Attention span (rentang perhatian) di media sosial sangat singkat. 3-5 detik pertama adalah Hook di mana audiens memutuskan apakah video tersebut layak ditonton hingga habis atau dilewati.",
+        },
+        {
+          question:
+            "Tingginya 'Bounce Rate' (Rasio Pentalan) pada sebuah artikel di website sekolah mengindikasikan bahwa...",
+          options: [
+            "Pengunjung membaca seluruh artikel dengan sangat antusias.",
+            "Pengunjung mengklik banyak tautan lain di dalam website.",
+            "Pengunjung membuka satu halaman lalu langsung keluar tanpa interaksi lain.",
+            "Website memiliki desain yang sangat disukai.",
+          ],
+          correct: 2,
+          explanation:
+            "Bounce Rate mengukur persentase orang yang mental (pergi) setelah hanya melihat satu halaman. Ini bisa berarti mereka tidak menemukan apa yang mereka cari, atau desain halamannya membingungkan.",
+        },
+        {
+          question:
+            "Diseminasi konten yang murni mengandalkan kekuatan algoritma, tagar, dan interaksi alami tanpa mengeluarkan biaya untuk iklan (Ads) disebut distribusi secara...",
+          options: [
+            "Berbayar (Paid)",
+            "Murni (Pure)",
+            "Organik (Organic)",
+            "Sintetis (Synthetic)",
+          ],
+          correct: 2,
+          explanation:
+            "Jangkauan Organik (Organic Reach) adalah distribusi alami yang dibangun dengan strategi konten yang baik, tanpa membayarkan uang kepada platform untuk mempromosikannya.",
+        },
+        {
+          question:
+            "Jika target audiensmu adalah para profesional, perekrut kerja, dan B2B (Business to Business), platform yang paling cocok untuk mendiseminasikan artikel karirmu adalah...",
+          options: ["Snapchat", "LinkedIn", "TikTok", "Pinterest"],
+          correct: 1,
+          explanation:
+            "LinkedIn adalah jejaring sosial khusus untuk ranah profesional, tempat orang membangun relasi karir, mencari lowongan, dan berbagi wawasan industri/pekerjaan.",
+        },
+        {
+          question:
+            "Istilah untuk kondisi di mana distribusi konten dari suatu akun dibatasi atau disembunyikan oleh sistem tanpa pemberitahuan (karena terdeteksi spam/melanggar aturan) adalah...",
+          options: ["Suspension", "Banning", "Trendjacking", "Shadowbanning"],
+          correct: 3,
+          explanation:
+            "Shadowban adalah sanksi diam-diam dari algoritma. Akun masih bisa memposting, tapi kontennya tidak akan pernah masuk FYP atau pencarian hashtag bagi orang yang belum mengikuti akun tersebut.",
+        },
+        {
+          question:
+            "Tujuan utama 'Trendjacking' (menunggangi tren audio/meme yang sedang viral) dalam strategi diseminasi adalah...",
+          options: [
+            "Mendapat keuntungan dari visibilitas algoritma yang sedang memprioritaskan tren tersebut.",
+            "Menghindari hak cipta musik.",
+            "Mempersingkat waktu pengeditan video.",
+            "Membuat audiens menjadi bosan.",
+          ],
+          correct: 0,
+          explanation:
+            "Algoritma cenderung mendorong secara agresif konten-konten yang menggunakan format/audio yang sedang tren. Dengan menggunakannya (secara relevan), kita bisa 'menebeng' arus viral tersebut.",
+        },
+        {
+          question:
+            "Metrik analitik 'Audience Retention' (Retensi Audiens) yang berbentuk grafik pada YouTube sangat berguna untuk mengetahui...",
+          options: [
+            "Asal negara penonton.",
+            "Berapa banyak uang yang dihasilkan dari video.",
+            "Di detik/menit ke berapa audiens merasa bosan dan pergi meninggalkan video.",
+            "Jumlah total komentar.",
+          ],
+          correct: 2,
+          explanation:
+            "Grafik retensi audiens menunjukkan kurva ketertarikan. Saat kurvanya menukik tajam ke bawah, artinya banyak penonton yang keluar (skip) di bagian video tersebut, sehingga bisa dievaluasi kekurangannya.",
+        },
+        {
+          question:
+            "Bagian tengah dari copywriting/caption yang menjabarkan konteks, detail penjelasan, dan nilai utama (value) dari sebuah unggahan disebut...",
+          options: ["Hook", "Call to Action (CTA)", "Body Copy", "Hashtag"],
+          correct: 2,
+          explanation:
+            "Setelah audiens ditarik oleh 'Hook', bagian 'Body Copy' inilah yang bertugas menyampaikan pesan utama atau edukasinya sebelum diakhiri dengan 'CTA'.",
+        },
+        {
+          question:
+            "Platform media sosial yang sangat berfokus pada pencarian ide visual, inspirasi desain, DIY, dengan sistem pengelompokan menggunakan 'Board/Pin' adalah...",
+          options: ["Reddit", "Pinterest", "Discord", "Tumblr"],
+          correct: 1,
+          explanation:
+            "Pinterest bekerja layaknya papan mading digital. Platform ini sangat bagus untuk diseminasi gambar estetik, infografis, dan menaikkan trafik menuju website (blog).",
+        },
+        {
+          question:
+            "Mengapa menentukan Target Audiens sangat krusial SEBELUM memproduksi dan mendiseminasikan konten?",
+          options: [
+            "Agar algoritma otomatis memberi centang biru.",
+            "Agar bahasa, gaya visual, dan platform yang dipilih bisa relevan dan tidak salah sasaran.",
+            "Agar kita tidak perlu membuat caption.",
+            "Agar video bisa dirender lebih cepat.",
+          ],
+          correct: 1,
+          explanation:
+            "Jika targetmu Gen-Z, kamu mungkin membuat video TikTok yang energik. Jika targetmu eksekutif, kamu menulis artikel LinkedIn formal. Tanpa target, kontenmu akan diabaikan.",
+        },
+        {
+          question:
+            "Jika kamu membuat konten promo pendaftaran ekstrakurikuler Koding, metrik utama yang menandakan konten diseminasimu SUKSES bukan sekadar *Likes*, melainkan...",
+          options: [
+            "Conversion Rate (Rasio Konversi/Jumlah orang mendaftar).",
+            "Bounce Rate (Rasio Pentalan).",
+            "Unfollows (Jumlah orang yang berhenti mengikuti).",
+            "Impressions (Total tayangan).",
+          ],
+          correct: 0,
+          explanation:
+            "Banyak likes tidak selalu berarti sukses. Jika tujuannya pendaftaran, maka 'Conversion' (tindakan yang diinginkan berhasil tercapai/pendaftaran) adalah metrik kesuksesan yang mutlak.",
+        },
+      ];
+
+      // --- STATE VARIABLES ---
+      let currentQuestionIndex = 0;
+      let score = 0;
+      let hasAnswered = false;
+      const TIME_LIMIT = 5;
+      let timeLeft = TIME_LIMIT;
+      let questionTimer = null;
+
+      // DOM Elements
+      const screens = {
+        start: document.getElementById("screen-start"),
+        quiz: document.getElementById("screen-quiz"),
+        result: document.getElementById("screen-result"),
+      };
+      const els = {
+        qText: document.getElementById("question-text"),
+        options: document.getElementById("options-container"),
+        qCurrent: document.getElementById("q-current"),
+        qTotal: document.getElementById("q-total"),
+        progBar: document.getElementById("progress-bar"),
+        scoreDisp: document.getElementById("score-display"),
+        timeLeft: document.getElementById("time-left"),
+        timerBar: document.getElementById("timer-bar"),
+        feedbackBox: document.getElementById("feedback-box"),
+        feedbackIcon: document.getElementById("feedback-icon"),
+        feedbackTitle: document.getElementById("feedback-title"),
+        feedbackText: document.getElementById("feedback-text"),
+        btnNext: document.getElementById("btn-next"),
+      };
+
+      els.qTotal.innerText = quizData.length;
+
+      // --- AUDIO ENGINE (Tone.js) ---
+      let audioInit = false;
+      const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+      const membrane = new Tone.MembraneSynth().toDestination();
+      synth.volume.value = -10;
+      membrane.volume.value = -15;
+
+      const sfx = {
+        hover: () => {
+          if (audioInit) synth.triggerAttackRelease("C5", "32n");
+        },
+        click: () => {
+          if (audioInit) synth.triggerAttackRelease("E5", "16n");
+        },
+        correct: () => {
+          if (!audioInit) return;
+          const now = Tone.now();
+          synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "8n", now);
+        },
+        wrong: () => {
+          if (!audioInit) return;
+          const now = Tone.now();
+          synth.triggerAttackRelease(["C3", "Eb3"], "8n", now);
+          membrane.triggerAttackRelease("C2", "8n", now + 0.1);
+        },
+        finish: () => {
+          if (!audioInit) return;
+          const now = Tone.now();
+          synth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "8n", now);
+          synth.triggerAttackRelease(
+            ["D4", "F#4", "A4", "D5"],
+            "4n",
+            now + 0.2,
+          );
+        },
+      };
+
+      async function startQuiz() {
+        if (!audioInit) {
+          await Tone.start();
+          audioInit = true;
+        }
+        sfx.click();
+        screens.start.classList.add("hidden");
+        screens.quiz.classList.remove("hidden");
+        loadQuestion();
+      }
+
+      function loadQuestion() {
+        hasAnswered = false;
+        const q = quizData[currentQuestionIndex];
+
+        // Reset UI
+        els.qCurrent.innerText = currentQuestionIndex + 1;
+        els.progBar.style.width = `${(currentQuestionIndex / quizData.length) * 100}%`;
+        els.feedbackBox.classList.add("hidden");
+        els.btnNext.classList.add("hidden");
+        resetQuestionTimer();
+        startQuestionTimer();
+
+        // Re-trigger animation
+        const container = document.getElementById("question-container");
+        container.classList.remove("animate-slide-up");
+        void container.offsetWidth; // trigger reflow
+        container.classList.add("animate-slide-up");
+
+        // Load Data
+        els.qText.innerText = q.question;
+        els.options.innerHTML = "";
+
+        q.options.forEach((opt, index) => {
+          const btn = document.createElement("button");
+          btn.className =
+            "quiz-option text-left px-5 py-4 rounded-xl font-medium text-slate-200 text-sm md:text-base flex items-center gap-3";
+          btn.innerHTML = `<span class="flex-shrink-0 w-8 h-8 rounded-full bg-slate-800 border border-slate-600 flex items-center justify-center text-xs font-bold text-slate-400">${String.fromCharCode(65 + index)}</span> ${opt}`;
+
+          btn.onmouseenter = () => {
+            if (!hasAnswered) sfx.hover();
+          };
+          btn.onclick = () => selectAnswer(index, btn);
+
+          els.options.appendChild(btn);
+        });
+      }
+
+      function selectAnswer(selectedIndex, btnElement) {
+        if (hasAnswered) return;
+        hasAnswered = true;
+        stopQuestionTimer();
+
+        const q = quizData[currentQuestionIndex];
+        const isCorrect = selectedIndex === q.correct;
+        const allBtns = els.options.querySelectorAll("button");
+
+        // Disable all buttons
+        allBtns.forEach((b) => (b.disabled = true));
+
+        // Highlight answers
+        if (isCorrect) {
+          sfx.correct();
+          btnElement.classList.add("correct");
+          score += 10;
+          els.scoreDisp.innerText = score;
+          showFeedback(true, q.explanation);
+
+          // Explode particles near the button (Visual flair)
+          explodeParticles();
+        } else {
+          sfx.wrong();
+          btnElement.classList.add("wrong");
+          // Show correct one
+          allBtns[q.correct].classList.add("correct");
+          showFeedback(false, q.explanation);
+        }
+
+        els.progBar.style.width = `${((currentQuestionIndex + 1) / quizData.length) * 100}%`;
+        els.btnNext.classList.remove("hidden");
+      }
+
+      function resetQuestionTimer() {
+        stopQuestionTimer();
+        timeLeft = TIME_LIMIT;
+        els.timeLeft.innerText = `${timeLeft} detik`;
+        els.timeLeft.className = "font-outfit font-bold text-cyan-300";
+        els.timerBar.style.width = "100%";
+      }
+
+      function startQuestionTimer() {
+        questionTimer = setInterval(() => {
+          if (hasAnswered) return;
+
+          timeLeft--;
+          els.timeLeft.innerText = `${Math.max(timeLeft, 0)} detik`;
+          els.timerBar.style.width = `${(Math.max(timeLeft, 0) / TIME_LIMIT) * 100}%`;
+
+          if (timeLeft <= 2) {
+            els.timeLeft.className = "font-outfit font-bold text-red-400";
+          }
+
+          if (timeLeft <= 0) {
+            handleTimeUp();
+          }
+        }, 1000);
+      }
+
+      function stopQuestionTimer() {
+        if (questionTimer) {
+          clearInterval(questionTimer);
+          questionTimer = null;
+        }
+      }
+
+      function handleTimeUp() {
+        if (hasAnswered) return;
+        hasAnswered = true;
+        stopQuestionTimer();
+
+        const q = quizData[currentQuestionIndex];
+        const allBtns = els.options.querySelectorAll("button");
+        allBtns.forEach((b) => (b.disabled = true));
+        allBtns[q.correct].classList.add("correct");
+
+        sfx.wrong();
+        showFeedback(false, `Waktu habis! ${q.explanation}`);
+        els.progBar.style.width = `${((currentQuestionIndex + 1) / quizData.length) * 100}%`;
+        els.btnNext.classList.remove("hidden");
+
+        setTimeout(() => {
+          if (currentQuestionIndex < quizData.length) {
+            nextQuestion();
+          }
+        }, 900);
+      }
+
+      function showFeedback(isCorrect, text) {
+        els.feedbackBox.classList.remove(
+          "hidden",
+          "bg-green-900/40",
+          "bg-red-900/40",
+          "border-green-500/50",
+          "border-red-500/50",
+        );
+
+        if (isCorrect) {
+          els.feedbackBox.classList.add(
+            "bg-green-900/30",
+            "border-green-500/50",
+          );
+          els.feedbackIcon.innerHTML =
+            '<i class="fa-solid fa-circle-check text-green-400"></i>';
+          els.feedbackTitle.innerText = "Tepat Sekali!";
+          els.feedbackTitle.className =
+            "font-bold text-lg font-outfit mb-1 text-green-400";
+        } else {
+          els.feedbackBox.classList.add("bg-red-900/30", "border-red-500/50");
+          els.feedbackIcon.innerHTML =
+            '<i class="fa-solid fa-circle-xmark text-red-400"></i>';
+          els.feedbackTitle.innerText = "Kurang Tepat";
+          els.feedbackTitle.className =
+            "font-bold text-lg font-outfit mb-1 text-red-400";
+        }
+
+        els.feedbackText.innerText = text;
+      }
+
+      function nextQuestion() {
+        stopQuestionTimer();
+        sfx.click();
+        currentQuestionIndex++;
+        if (currentQuestionIndex < quizData.length) {
+          loadQuestion();
+        } else {
+          showResult();
+        }
+      }
+
+      function showResult() {
+        stopQuestionTimer();
+        sfx.finish();
+        screens.quiz.classList.add("hidden");
+        screens.result.classList.remove("hidden");
+
+        // Animate score counter
+        let current = 0;
+        const target = score;
+        const step = target / 30;
+        const el = document.getElementById("final-score");
+
+        let timer = setInterval(() => {
+          current += step;
+          if (current >= target) {
+            current = target;
+            clearInterval(timer);
+            el.innerText = current;
+            setResultTier(current);
+          } else {
+            el.innerText = Math.floor(current);
+          }
+        }, 30);
+      }
+
+      function setResultTier(finalScore) {
+        const icon = document.getElementById("result-icon");
+        const iconContainer = document.getElementById("result-icon-container");
+        const msg = document.getElementById("result-message");
+
+        if (finalScore >= 90) {
+          icon.className = "fa-solid fa-crown text-5xl text-yellow-300";
+          iconContainer.className =
+            "inline-flex items-center justify-center w-24 h-24 rounded-full mb-6 mx-auto bg-yellow-900/50 border-4 border-yellow-400 shadow-[0_0_30px_rgba(250,204,21,0.5)]";
+          msg.innerText = "Luar Biasa! Ahli Strategi Konten. 🌟";
+          msg.className = "text-xl md:text-2xl font-bold text-yellow-400 mb-8";
+        } else if (finalScore >= 70) {
+          icon.className = "fa-solid fa-fire text-5xl text-orange-400";
+          iconContainer.className =
+            "inline-flex items-center justify-center w-24 h-24 rounded-full mb-6 mx-auto bg-orange-900/50 border-4 border-orange-500 shadow-[0_0_30px_rgba(249,115,22,0.5)]";
+          msg.innerText = "Kerja Bagus! Kontenmu Mulai FYP. 🔥";
+          msg.className = "text-xl md:text-2xl font-bold text-orange-400 mb-8";
+        } else {
+          icon.className = "fa-solid fa-book-open text-5xl text-blue-400";
+          iconContainer.className =
+            "inline-flex items-center justify-center w-24 h-24 rounded-full mb-6 mx-auto bg-blue-900/50 border-4 border-blue-500 shadow-[0_0_30px_rgba(59,130,246,0.5)]";
+          msg.innerText = "Terus Berlatih Membaca Algoritma! 📚";
+          msg.className = "text-xl md:text-2xl font-bold text-blue-400 mb-8";
+        }
+      }
+
+      const canvas = document.getElementById("network-canvas");
+      const ctx = canvas.getContext("2d");
+      let particles = [];
+      let width, height;
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        initParticles();
+      }
+
+      class Particle {
+        constructor() {
+          this.x = Math.random() * width;
+          this.y = Math.random() * height;
+          this.vx = (Math.random() - 0.5) * 0.5;
+          this.vy = (Math.random() - 0.5) * 0.5;
+          this.radius = Math.random() * 2 + 1;
+        }
+        update() {
+          this.x += this.vx;
+          this.y += this.vy;
+          if (this.x < 0 || this.x > width) this.vx *= -1;
+          if (this.y < 0 || this.y > height) this.vy *= -1;
+        }
+        draw() {
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(14, 165, 233, 0.5)";
+          ctx.fill();
+        }
+      }
+
+      function initParticles() {
+        particles = [];
+        let numParticles = (width * height) / 15000; // density
+        if (numParticles > 100) numParticles = 100; // max cap
+        for (let i = 0; i < numParticles; i++) {
+          particles.push(new Particle());
+        }
+      }
+
+      // Mouse interaction
+      let mouse = { x: null, y: null, radius: 150 };
+      window.addEventListener("mousemove", (e) => {
+        mouse.x = e.x;
+        mouse.y = e.y;
+      });
+      window.addEventListener("mouseout", () => {
+        mouse.x = null;
+        mouse.y = null;
+      });
+
+      // Add touch support for canvas interaction
+      window.addEventListener("touchmove", (e) => {
+        if (e.touches.length > 0) {
+          mouse.x = e.touches[0].clientX;
+          mouse.y = e.touches[0].clientY;
+        }
+      });
+      window.addEventListener("touchend", () => {
+        mouse.x = null;
+        mouse.y = null;
+      });
+
+      // Particle explosion effect
+      let explosionParticles = [];
+      function explodeParticles() {
+        // Add extra fast particles temporarily
+        for (let i = 0; i < 20; i++) {
+          let p = new Particle();
+          p.x = width / 2;
+          p.y = height / 2; // center screen
+          p.vx = (Math.random() - 0.5) * 10;
+          p.vy = (Math.random() - 0.5) * 10;
+          p.radius = Math.random() * 3 + 2;
+          p.life = 100; // frame life
+          explosionParticles.push(p);
+        }
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+
+        // Draw regular particles and connections
+        for (let i = 0; i < particles.length; i++) {
+          particles[i].update();
+          particles[i].draw();
+
+          // Connect nodes
+          for (let j = i; j < particles.length; j++) {
+            let dx = particles[i].x - particles[j].x;
+            let dy = particles[i].y - particles[j].y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < 120) {
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(168, 85, 247, ${1 - dist / 120})`;
+              ctx.lineWidth = 0.5;
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.stroke();
+            }
+          }
+
+          // Connect to mouse
+          if (mouse.x != null) {
+            let dx = particles[i].x - mouse.x;
+            let dy = particles[i].y - mouse.y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < mouse.radius) {
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(14, 165, 233, ${1 - dist / mouse.radius})`;
+              ctx.lineWidth = 1;
+              ctx.moveTo(particles[i].x, particles[i].y);
+              ctx.lineTo(mouse.x, mouse.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Draw explosion particles
+        for (let i = explosionParticles.length - 1; i >= 0; i--) {
+          let p = explosionParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life--;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(34, 197, 94, ${p.life / 100})`; // Green explosion
+          ctx.fill();
+
+          if (p.life <= 0) {
+            explosionParticles.splice(i, 1);
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // Init
+      window.addEventListener("resize", resize);
+      window.onload = () => {
+        resize();
+        animate();
+      };
+    </script>
+  </body>
+</html>
